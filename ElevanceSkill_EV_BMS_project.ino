@@ -3,11 +3,55 @@
 // drives the protection relay + status LEDs so the simulation shows a
 // real BMS reacting to cell imbalance.
 #include "firmware/bms_engine.h"
-#include "firmware/safety_relay.h"
+#include "lcd_display.h"
+
+LCDDisplayEngine lcdEngine;
+
+void setup() {
+    lcdEngine.begin();
+    pinMode(27, OUTPUT);     // green = normal/healthy indicator
+    digitalWrite(27, LOW);
+    bms_init();
+    safety_init();
+#if RUN_BENCHMARK
+    runBenchmark();
+#endif
+}
+
+void loop() {
+    static uint32_t lastUpdate = 0;
+    if (millis() - lastUpdate >= 100) {
+        lastUpdate = millis();
+        lcdEngine.update(bms_get_snapshot(), safety_get_status());
+    }
+    static uint32_t lastPrint = 0;
+    bool fresh = bms_update();
+    if (fresh) safety_update();
+    const RelayStatus& r = safety_get_status();
+    digitalWrite(27, !r.relay_energized);
+    if (fresh && millis() - lastPrint >= 500) {
+        lastPrint = millis();
+        printSnapshot(bms_get_snapshot(), r);
+    }
+}
 // Arduino CLI compiles only the .ino + headers; pull in the .cpp modules
 // directly so the modular firmware links into the Wokwi build.
 #include "firmware/bms_engine.cpp"
-#include "firmware/safety_relay.cpp"
+#include "lcd_display.h"
+
+LCDDisplayEngine lcdEngine;
+
+void setup() {
+    lcdEngine.begin();
+}
+
+void loop() {
+    static uint32_t lastUpdate = 0;
+    if (millis() - lastUpdate >= 100) {
+        lastUpdate = millis();
+        lcdEngine.update(bms_get_snapshot(), safety_get_status());
+    }
+}
 
 #define RUN_BENCHMARK 0   // set to 1, run once per NUM_CELLS value, record results
 

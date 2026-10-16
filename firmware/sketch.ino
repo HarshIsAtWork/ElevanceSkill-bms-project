@@ -1,5 +1,29 @@
 // sketch.ino - Task 1 demo / test harness
-#include "bms_engine.h"
+#include "lcd_display.h"
+
+LCDDisplayEngine lcdEngine;
+
+void setup() {
+    lcdEngine.begin();
+    Serial.begin(115200);
+    bms_init();
+#if RUN_BENCHMARK
+    runBenchmark();
+#endif
+}
+
+void loop() {
+    static uint32_t lastUpdate = 0;
+    if (millis() - lastUpdate >= 100) {
+        lastUpdate = millis();
+        lcdEngine.update(bms_get_snapshot(), safety_get_status());
+    }
+    static uint32_t lastPrint = 0;
+    if (bms_update() && millis() - lastPrint >= 500) {
+        lastPrint = millis();
+        printSnapshot(bms_get_snapshot());
+    }
+}
 
 #define RUN_BENCHMARK 0   // set to 1, run once per NUM_CELLS value, record results
 
