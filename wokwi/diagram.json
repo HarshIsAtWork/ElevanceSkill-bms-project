@@ -2,6 +2,92 @@
   "version": 1,
   "author": "Harsh",
   "editor": "wokwi",
-  "parts": [],
-  "connections": []
+  "parts": [
+    {
+      "id": "esp",
+      "type": "board-esp32-devkit-c-v4",
+      "top": -57,
+      "left": -29.4,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot1",
+      "top": 85.1,
+      "left": 268.6,
+      "attrs": { "color": "black" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot2",
+      "top": 161.9,
+      "left": 268.6,
+      "attrs": { "color": "black" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot3",
+      "top": 238.7,
+      "left": 268.6,
+      "attrs": { "color": "black" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot4",
+      "top": 315.5,
+      "left": 268.6,
+      "attrs": { "color": "black" }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay1",
+      "top": 430,
+      "left": 40,
+      "attrs": { "color": "blue" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_protect",
+      "top": 520,
+      "left": 268.6,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_normal",
+      "top": 520,
+      "left": 360,
+      "attrs": { "color": "green" }
+    }
+  ],
+  "connections": [
+    ["pot1:GND", "pot2:GND", "black", ["v0", "h28", "v76.8"]],
+    ["pot2:GND", "pot3:GND", "black", ["v0", "h28", "v67.2"]],
+    ["pot3:GND", "pot4:GND", "black", ["v0", "h28"]],
+    ["pot1:GND", "esp:GND.1", "black", ["v0", "h-144"]],
+
+    ["pot1:VCC", "pot2:VCC", "red", ["v0", "h28", "v76.8"]],
+    ["pot2:VCC", "pot3:VCC", "red", ["v0", "h28", "v67.2"]],
+    ["pot3:VCC", "pot4:VCC", "red", ["v0", "h28"]],
+    ["pot1:VCC", "esp:3V3", "red", ["v0", "h-183.2"]],
+
+    ["pot1:SIG", "esp:GPIO32", "green", ["v0", "h-125.2"]],
+    ["pot2:SIG", "esp:GPIO33", "green", ["v0", "h-115.6"]],
+    ["pot3:SIG", "esp:GPIO34", "green", ["v0", "h-106"]],
+    ["pot4:SIG", "esp:GPIO35", "green", ["v0", "h-96.4"]],
+
+    ["relay1:VCC", "esp:3V3", "red", ["v0", "h-183.2"]],
+    ["relay1:GND", "esp:GND.1", "black", ["v0", "h-144"]],
+    ["relay1:IN", "esp:GPIO25", "blue", ["v0", "h-144"]],
+
+    ["led_protect:C", "esp:GPIO25", "red", ["v0", "h-144"]],
+    ["led_protect:A", "esp:GND.1", "black", ["v0", "h-144"]],
+
+    ["led_normal:C", "esp:GPIO27", "green", ["v0", "h-144"]],
+    ["led_normal:A", "esp:GND.1", "black", ["v0", "h-144"]],
+
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []]
+  ],
+  "dependencies": {}
 }
