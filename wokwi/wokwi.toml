@@ -1,4 +1,4 @@
 [wokwi]
 version = 1
-firmware = "../firmware/sketch.ino.bin"
-elf = "../firmware/sketch.ino.elf"
+firmware = "../build/firmware.ino.bin"
+elf = "../build/firmware.ino.elf"

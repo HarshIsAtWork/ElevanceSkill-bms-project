@@ -1,4 +1,4 @@
-// bms_engine.cpp - Task 1: Modular Battery Management Engine
+
 #include "bms_engine.h"
 
 // ---- Hardware mapping (ADC1 only: ADC2 is unusable while WiFi is on) -------

@@ -1,15 +1,19 @@
 # Bug Log
 
-Log issues as they happen, not retroactively. One entry per bug.
+Record issues as they are discovered during development and testing. One entry per bug.
 
-## Format
+## Entry Template
 
+```markdown
 ### [Task N] Short title
-- Date:
-- Symptom:
-- Cause:
-- Fix:
+- **Date:** YYYY-MM-DD
+- **Symptom:** What went wrong (observed behavior)
+- **Cause:** Root cause identified
+- **Fix:** Change made and how it was verified
+```
 
 ---
 
-<!-- Add entries below as you go -->
+## Entries
+
+_No bugs logged yet._

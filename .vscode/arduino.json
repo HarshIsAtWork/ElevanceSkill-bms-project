@@ -1,0 +1,5 @@
+{
+  "board": "esp32:esp32:esp32",
+  "sketch": "firmware/firmware.ino",
+  "output": "build"
+}

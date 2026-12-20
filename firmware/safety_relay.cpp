@@ -149,7 +149,14 @@ void safety_inject_fault(uint8_t cell_idx, uint8_t kind, uint16_t ticks) {
 }
 
 void safety_clear_injected_faults() {
-  if (g_inject.kind != 0) log_event(EVT_TEST_FAULT_CLEAR, g_inject.cell, 0);
+  if (g_inject.kind != 0) {
+    log_event(EVT_TEST_FAULT_CLEAR, g_inject.cell, 0);
+    // This hook is only for the simulation/test harness. Clearing its injected
+    // condition also clears the resulting anomaly latches; relay recovery
+    // still passes through debounce, cooldown, and observe states.
+    g_fault_mask = 0;
+    g_frozen_cells = 0;
+  }
   memset(&g_inject, 0, sizeof(g_inject));
 }
 
@@ -314,14 +321,8 @@ bool safety_update() {
 
     case RELAY_NORMAL:
       if (protect_cond) {
-        g_on_debounce++;
-        if (g_on_debounce >= PROTECT_DEBOUNCE_TICKS) {
-          change_state(RELAY_PROTECTED, EVT_RELAY_PROTECTED);
-          log_event(EVT_PROTECT_IMBALANCE, 0xFF, (int16_t)s.imbalance_mv);
-          set_relay(true);
-        } else {
-          change_state(RELAY_DEBOUNCE_ON, EVT_NONE);
-        }
+        change_state(RELAY_DEBOUNCE_ON, EVT_NONE);
+        g_on_debounce = 1;
       } else {
         g_on_debounce = 0;
       }
@@ -334,8 +335,6 @@ bool safety_update() {
           change_state(RELAY_PROTECTED, EVT_RELAY_PROTECTED);
           log_event(EVT_PROTECT_IMBALANCE, 0xFF, (int16_t)s.imbalance_mv);
           set_relay(true);
-        } else {
-          change_state(RELAY_DEBOUNCE_ON, EVT_NONE);
         }
       } else {
         // condition disappeared before latching -> back to NORMAL, no chatter
@@ -350,8 +349,6 @@ bool safety_update() {
         if (g_off_debounce >= RELEASE_DEBOUNCE_TICKS) {
           change_state(RELAY_COOLDOWN, EVT_RECOVERY_START);
           // relay stays energized during COOLDOWN
-        } else {
-          change_state(RELAY_PROTECTED, EVT_NONE);
         }
       } else {
         g_off_debounce = 0;

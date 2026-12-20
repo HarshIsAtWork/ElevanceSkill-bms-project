@@ -1,71 +1,93 @@
-# Real-Time Battery Management System — Technical Report
+# Real-Time EV Battery Management System — Technical Report
 
 ## 1. Project Overview
-<!-- What the project does, why it matters, what hardware/tools were used -->
+
+A non-blocking ESP32 Battery Management System (BMS) built for the ElevanceSkills embedded internship and simulated in Wokwi. The modular firmware (`firmware/`) implements Tasks 1–4 using integer millivolt math, `millis()` scheduling, and snapshot-based module interfaces. Tasks 5–6 (telemetry and Blynk analytics) are prototyped in `main_sketch.ino` (`ENABLE_BLYNK 0`).
 
 ## 2. Architecture
-<!-- Module breakdown: bms_engine.h/.cpp and later task modules.
-     How data flows between them (e.g. snapshot struct pattern). -->
 
-## 3. Firmware / State-Machine Design
+Modules share read-only snapshot structs (`BmsSnapshot`, `RelayStatus`, `FsmStatus`) so analysis, safety logic, fault handling, and UI stay decoupled.
 
-### Task 3: Flicker-Free LCD Display Engine
-
-The Flicker-Free LCD Display Engine is designed to provide a smooth and efficient display for the Battery Management System (BMS). This engine updates only the portions of the display that have changed, eliminating unnecessary screen clearing and visible flickering. The display automatically rotates among three information pages: battery status, system state, and telemetry information. In the event of a critical fault, the LCD immediately overrides the normal display to show a dedicated fault screen until the fault is cleared.
-
-#### Features
-- **Efficient Display Updates**: Only the changed portions of the display are updated, reducing flickering and improving readability.
-- **Automatic Page Rotation**: The display rotates among three pages every 5 seconds, providing comprehensive information without user intervention.
-- **Fault Override**: In case of a critical fault, the display immediately shows a fault screen, ensuring that critical information is always visible.
-- **Non-Blocking Operation**: The display updates are handled in a non-blocking manner, ensuring that the system remains responsive.
-
-#### Implementation Details
-- **LCDDisplayEngine Class**: This class manages the LCD display, handling page rotation, fault overrides, and efficient updates.
-- **LiquidCrystal Library**: The engine uses the LiquidCrystal library to interface with the LCD.
-- **BmsSnapshot and RelayStatus**: The engine uses these structures to get the current state of the BMS and relay, ensuring that the display always shows the most up-to-date information.
-
-#### Usage
-To use the Flicker-Free LCD Display Engine, include the `lcd_display.h` header file in your project and create an instance of the `LCDDisplayEngine` class. Call the `begin()` method in the `setup()` function and the `update()` method in the `loop()` function to keep the display updated.
-
-#### Example Code
-```cpp
-#include "lcd_display.h"
-
-LCDDisplayEngine lcdEngine;
-
-void setup() {
-    lcdEngine.begin();
-}
-
-void loop() {
-    static uint32_t lastUpdate = 0;
-    if (millis() - lastUpdate >= 100) {
-        lastUpdate = millis();
-        lcdEngine.update(bms_get_snapshot(), safety_get_status());
-    }
-}
+```mermaid
+flowchart LR
+    ADC["ADC1 Pots (32-35)"] --> BMS["bms_engine"]
+    BMS --> RELAY["safety_relay"]
+    BMS --> FSM["fault_state_machine"]
+    RELAY --> FSM
+    BMS --> LCD["lcd_display"]
+    RELAY --> LCD
+    FSM --> LCD
+    RELAY --> LED["Protect LED (27)"]
+    FSM --> LED
 ```
-<!-- Any state machines in the logic (e.g. imbalance trend state:
-     INCREASING / STEADY / DECREASING). Diagram if useful. -->
 
-## 4. Verification Methodology
-<!-- How each task was tested:
-     - host-side stub compile/logic tests
-     - Wokwi simulation
-     - (if applicable) real ESP32 hardware
-     State what was actually verified vs. assumed. -->
+| Module | Files | Role |
+|--------|-------|------|
+| BMS Engine (T1) | `firmware/bms_engine.h/.cpp` | Cell sampling, imbalance, SoC LUT, adaptive limits, EMA trend |
+| Safety Relay (T2) | `firmware/safety_relay.h/.cpp` | Anti-chatter relay control, anomaly checks, timed recovery, event log |
+| LCD Display (T3) | `firmware/lcd_display.h/.cpp` | PCF8574 I2C driver, row-diff cache, page rotation, fault override |
+| Fault FSM (T4) | `firmware/fault_state_machine.h/.cpp` | 4-state FSM, fault-source isolation, verification, transition log |
+| App Entry | `firmware/firmware.ino` | 100 ms loop, GPIO 26 fault-test button, serial log, benchmark hook |
 
-## 5. Simulation / Test Results
-<!-- Serial Monitor output, screenshots, and the Task 1 scaling table
-     (4/8/12/16 cells: memory footprint, execution time per call).
-     Link to docs/screenshots/. -->
+## 3. Design Summary
 
-## 6. Challenges Faced
-<!-- Real issues hit during development (pull from BUG_LOG.md), and how
-     they were resolved. -->
+| Task | Key Parameters & Behavior |
+|------|---------------------------|
+| **T1 — BMS Engine** | `NUM_CELLS = 4` (scalable to 16 via single constant; extra cells simulated deterministically). `uint16_t` mV (`3000–4200 mV`), 10-point SoC LUT, adaptive limits (`50 / 100 / 150 mV`), EMA trend (`alpha = 1/4`, `1 s` cadence, `5 mV` deadband). `O(N)` RAM and runtime. |
+| **T2 — Safety Relay** | 5-state non-blocking flow: `NORMAL → DEBOUNCE_ON → PROTECTED → COOLDOWN (2 s) → OBSERVE (3 s)`. `±30 mV` hysteresis, `3 / 5` tick debounce, anomaly checks (out-of-range `<2500 / >4500 mV`, frozen, jump vs. sustained load slew), 32-entry event log. |
+| **T3 — LCD Engine** | Direct `Wire` I2C driver (`0x27`, SDA 21, SCL 22, 100 kHz). Row-diff caching avoids screen clears/flicker. Refreshes every `100 ms`, rotates 3 pages (Battery, System, Telemetry) every `5 s`, overrides immediately on any fault. See [lcd_display.md](../docs/lcd_display.md). |
+| **T4 — Fault FSM** | Bitmask source isolation (`CELL`, `RELAY`, `COMM`, `ADC`), verification timers (`1.5 s` / `2.0 s`), operator-only reset from `SHUTDOWN`, 32-entry structured transition log. |
+
+```mermaid
+stateDiagram-v2
+    [*] --> NORMAL
+    NORMAL --> DEGRADED: Cell / Comm fault
+    NORMAL --> FAILSAFE: Relay mismatch
+    NORMAL --> SHUTDOWN: ADC failure
+    DEGRADED --> NORMAL: Clear 1.5 s
+    DEGRADED --> FAILSAFE: Relay mismatch
+    DEGRADED --> SHUTDOWN: ADC failure
+    FAILSAFE --> DEGRADED: Verified 2.0 s
+    FAILSAFE --> SHUTDOWN: ADC failure
+    SHUTDOWN --> NORMAL: Operator reset
+```
+
+## 4. Verification
+
+- **Build:** `esp32:esp32:esp32` via Arduino extension (`build/firmware.ino.{bin,elf}`).
+- **Simulation:** Wokwi potentiometer sweeps, LCD rotation, fault injection, and Serial Monitor logs.
+- **Benchmark:** Run `RUN_BENCHMARK 1` in `firmware/firmware.ino` for `NUM_CELLS = 4, 8, 12, 16`.
+
+## 5. Simulation Results
+
+### Wokwi Captures
+
+**1. Boot → `FAILSAFE` & Fault Override** — `F01 CELL_UV (C4)` triggers emergency relay open and LCD override (`!FAULT 1/2 CELL`).
+![Boot to FAILSAFE](../docs/screenshots/01_boot_to_failsafe.png)
+
+**2. RSSI, Telemetry & Latched Faults** — Logs Wi-Fi RSSI (`-77 dBm`), `TLM>` events, and latched faults (`F07 ADC_RANGE` cleared live, held latched).
+![Telemetry and latched faults](../docs/screenshots/02_telemetry_and_latched_faults.png)
+
+**3. Load Step & `SHUTDOWN` Escalation** — Accepts genuine slew on `C4` (`3945→4484 mV`), escalates to `SHUTDOWN` on `F03 CELL_CRIT` (`!FAULT 1/7 CELL`).
+![Load step and shutdown](../docs/screenshots/03_step_accepted_and_shutdown.png)
+
+### Scaling Benchmark (Task 1)
+
+| `NUM_CELLS` | `sizeof(BmsSnapshot)` (B) | Free Heap (B) | `sample_cells` (µs) | `analyze` (µs) |
+|-------------|---------------------------|---------------|---------------------|----------------|
+| 4 | TBD | TBD | TBD | TBD |
+| 8 | TBD | TBD | TBD | TBD |
+| 12 | TBD | TBD | TBD | TBD |
+| 16 | TBD | TBD | TBD | TBD |
+
+## 6. Challenges & Bugs
+
+See [BUG_LOG.md](../BUG_LOG.md) _(TBD — add entries as resolved)_.
 
 ## 7. Assumptions
-<!-- Pull from ASSUMPTIONS.md — summarize design decisions and why. -->
 
-## 8. Conclusions
-<!-- What was achieved, what's left, what you'd do differently. -->
+See [ASSUMPTIONS.md](../ASSUMPTIONS.md) for cell model, ADC1 pinout, thresholds, and timing choices.
+
+## 8. Conclusion
+
+Tasks 1–4 are implemented as decoupled, non-blocking modules in `firmware/`, with Tasks 5–6 prototyped in `main_sketch.ino`. Remaining items before final submission: unify Tasks 5–6, record benchmark numbers, capture healthy-state/Blynk screenshots, update `BUG_LOG.md` and `SELF_ATTESTATION.md`, and record the demo video.

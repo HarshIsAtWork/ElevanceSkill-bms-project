@@ -10,5 +10,9 @@ build/
 # OS/editor junk
 .DS_Store
 Thumbs.db
-.vscode/
+.vscode/settings.json
+.vscode/launch.json
 *.swp
+
+# arduino-cli build shim (symlink only; never commit)
+firmware/*.ino.ln
