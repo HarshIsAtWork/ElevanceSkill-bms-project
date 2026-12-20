@@ -28,3 +28,11 @@ Open the repository root as the VS Code workspace. The Arduino extension builds 
 ## Troubleshooting
 
 - **Missing firmware file:** Re-run **Arduino: Verify** and confirm both `build/firmware.ino.bin` and `build/firmware.ino.elf` exist before starting Wokwi.
+
+## Task 1 Screenshots
+
+### Serial Monitor
+![Task 1 Serial Monitor](https://github.com/user-attachments/assets/c2784d98-9984-490b-b95c-8f1d4553cfec)
+
+### Circuit Diagram
+![Task 1 Circuit Diagram](https://github.com/user-attachments/assets/f701c470-01db-491b-860a-3572d1d25848)
